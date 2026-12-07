@@ -44,7 +44,7 @@ test("project invalid regex", () => {
   assert.strictEqual(find(res, "bad"), undefined);
   assert.strictEqual(res.warnings.length, 1);
   assert.deepStrictEqual(res.doors, defaults);
-  assert.strictEqual(res.doors.length, 11);
+  assert.strictEqual(res.doors.length, defaults.length);
 });
 
 test("project wrong shape", () => {

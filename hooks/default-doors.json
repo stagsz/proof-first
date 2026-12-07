@@ -2,29 +2,36 @@
   {
     "name": "delete-recursive-bash",
     "group": "deleting",
-    "tool": "^Bash$",
-    "pattern": "(?:^|[;&|(\\s])rm\\s+(?:-[^\\s;|&]+\\s+)*-(?:[a-z]*r[a-z]*|-recursive)(?=\\s|$)",
+    "tool": "^(Bash|PowerShell)$",
+    "pattern": "(?:^|[;&|(){}\\s\"'`])(?:[^\\s;&|(){}\"'`]*[\\\\/])?rm\\s+(?:[^\\s;|&]+\\s+){0,100}?-(?:[a-z]*r[a-z]*|-recursive)(?=[\\s;&|)<>\"'`]|$)",
     "action": "ask"
   },
   {
     "name": "delete-recursive-powershell",
     "group": "deleting",
-    "tool": "^PowerShell$",
-    "pattern": "(?:^|[;&|(\\s])(?:remove-item|ri|rm|rmdir|rd|del|erase)\\s+(?:[^\\s;|&]+\\s+)*?-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?(?=[\\s:]|$)",
+    "tool": "^(Bash|PowerShell)$",
+    "pattern": "(?:^|[;&|(){}\\s\"'`])(?:[^\\s;&|(){}\"'`]*[\\\\/])?(?:remove-item|ri|rm|rmdir|rd|del|erase)\\s+(?:[^\\s;|&]+\\s+){0,100}?-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?(?=[\\s:;&|)<>\"'`]|$)",
+    "action": "ask"
+  },
+  {
+    "name": "delete-recursive-cmd",
+    "group": "deleting",
+    "tool": "^(Bash|PowerShell)$",
+    "pattern": "(?:^|[;&|(){}\\s\"'`])(?:rd|rmdir|del|erase)\\s+(?:[^\\s;|&]+\\s+){0,100}?/s(?=[\\s;&|)<>\"'`]|$)",
     "action": "ask"
   },
   {
     "name": "git-discard",
     "group": "deleting",
     "tool": "^(Bash|PowerShell)$",
-    "pattern": "(?:^|[;&|(\\s])git\\s+(?:-C\\s+\\S+\\s+)?(?:reset\\s+(?:[^\\s;|&]+\\s+)*?--hard|clean\\s+(?:[^\\s;|&]+\\s+)*?(?:-[a-z]*f[a-z]*|--force)|branch\\s+(?:[^\\s;|&]+\\s+)*?-d)(?=\\s|$|;)",
+    "pattern": "(?:^|[;&|(){}\\s\"'`])(?:[^\\s;&|(){}\"'`]*[\\\\/])?git(?:\\.exe)?\\s+(?:-[^\\s;&|]*\\s+(?:[^\\s;&|-][^\\s;&|]*\\s+)?){0,20}(?:reset\\s+(?:[^\\s;|&]+\\s+){0,100}?--hard|clean\\s+(?:[^\\s;|&]+\\s+){0,100}?(?:-[a-z]*f[a-z]*|--force)|branch\\s+(?:[^\\s;|&]+\\s+){0,100}?(?:-d|--delete))(?=[\\s;&|)<>\"'`]|$)",
     "action": "ask"
   },
   {
     "name": "git-push",
     "group": "publishing",
     "tool": "^(Bash|PowerShell)$",
-    "pattern": "(?:^|[;&|(\\s])git\\s+(?:-C\\s+\\S+\\s+)?push(?=\\s|$|;)",
+    "pattern": "(?:^|[;&|(){}\\s\"'`])(?:[^\\s;&|(){}\"'`]*[\\\\/])?git(?:\\.exe)?\\s+(?:-[^\\s;&|]*\\s+(?:[^\\s;&|-][^\\s;&|]*\\s+)?){0,20}push(?=[\\s;&|)<>\"'`]|$)",
     "action": "ask"
   },
   {
@@ -38,20 +45,34 @@
     "name": "publish-package",
     "group": "publishing",
     "tool": "^(Bash|PowerShell)$",
-    "pattern": "(?:^|[;&|(\\s])(?:(?:npm|pnpm|yarn)\\s+publish|cargo\\s+publish|twine\\s+upload)(?=\\s|$|;)",
+    "pattern": "(?:^|[;&|(){}\\s\"'`])(?:(?:npm|pnpm|yarn)\\s+publish|cargo\\s+publish|twine\\s+upload)(?=[\\s;&|)<>\"'`]|$)",
     "action": "ask"
   },
   {
     "name": "publish-release",
     "group": "publishing",
     "tool": "^(Bash|PowerShell)$",
-    "pattern": "(?:^|[;&|(\\s])gh\\s+(?:release\\s+(?:create|delete|edit|upload)|pr\\s+merge)(?=\\s|$|;)",
+    "pattern": "(?:^|[;&|(){}\\s\"'`])gh\\s+(?:release\\s+(?:create|delete|edit|upload)|pr\\s+merge)(?=[\\s;&|)<>\"'`]|$)",
+    "action": "ask"
+  },
+  {
+    "name": "deploy",
+    "group": "publishing",
+    "tool": "^(Bash|PowerShell)$",
+    "pattern": "(?:^|[;&|(){}\\s\"'`])(?:[^\\s;&|(){}\"'`]*[\\\\/])?(?:vercel\\s+(?:[^\\s;|&]+\\s+){0,100}?--prod|wrangler\\s+(?:deploy|publish)|terraform\\s+apply|docker\\s+push)(?=[\\s;&|)<>\"'`]|$)",
+    "action": "ask"
+  },
+  {
+    "name": "destroy-infra",
+    "group": "deleting",
+    "tool": "^(Bash|PowerShell)$",
+    "pattern": "(?:^|[;&|(){}\\s\"'`])(?:[^\\s;&|(){}\"'`]*[\\\\/])?(?:terraform\\s+destroy|kubectl\\s+delete|gh\\s+repo\\s+delete)(?=[\\s;&|)<>\"'`]|$)",
     "action": "ask"
   },
   {
     "name": "mcp-delete",
     "group": "deleting",
-    "tool": "^mcp__.+__(?:\\w*_)?(?:delete|trash|destroy)(?:_|$)",
+    "tool": "^mcp__.+__(?:[\\w-]*[_-])?(?:delete|trash|destroy|remove)(?:[_-]|$)",
     "action": "ask"
   },
   {
@@ -63,13 +84,19 @@
   {
     "name": "mcp-send",
     "group": "sending",
-    "tool": "^mcp__.+__(?:\\w*_)?(?:send|reply|forward)(?:_|$)",
+    "tool": "^mcp__.+__(?:[\\w-]*[_-])?(?:send|reply|forward)(?:[_-]|$)",
+    "action": "ask"
+  },
+  {
+    "name": "mcp-publish",
+    "group": "publishing",
+    "tool": "^mcp__.+__(?:[\\w-]*[_-])?(?:publish|share)(?:[_-]|$)",
     "action": "ask"
   },
   {
     "name": "send-mail-powershell",
     "group": "sending",
-    "tool": "^PowerShell$",
+    "tool": "^(Bash|PowerShell)$",
     "pattern": "\\bSend-MailMessage\\b",
     "action": "ask"
   }

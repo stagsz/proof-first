@@ -8,24 +8,59 @@
  * the flag "i".
  */
 
+const vm = require("node:vm");
+
+// Commands longer than this are not inspected: the hook asks instead.
+const MAX_COMMAND_LENGTH = 20000;
+// Time limit for one project or user regex, and for all of them together in one call.
+const PATTERN_TIMEOUT_MS = 200;
+const TOTAL_TIMEOUT_MS = 3000;
+
 function commandText(toolInput) {
   return toolInput && typeof toolInput.command === "string" ? toolInput.command : "";
 }
 
-function doorMatches(door, toolName, text) {
-  if (!new RegExp(door.tool, "i").test(toolName)) return false;
-  if (door.pattern === undefined) return true;
-  return new RegExp(door.pattern, "i").test(text);
+const timedScript = new vm.Script("new RegExp(source, 'i').test(text)");
+
+// Runs one regex under a time limit. A timeout or any other failure counts as a match.
+function timedTest(source, text, budget) {
+  const ms = Math.min(PATTERN_TIMEOUT_MS, budget.left);
+  if (ms <= 0) return { hit: true, timedOut: true };
+  const t0 = Date.now();
+  try {
+    return { hit: timedScript.runInNewContext({ source, text }, { timeout: ms }) === true, timedOut: false };
+  } catch (err) {
+    return { hit: true, timedOut: true };
+  } finally {
+    budget.left -= Date.now() - t0;
+  }
 }
 
-function matchDoor(doors, toolName, toolInput) {
+function doorMatches(door, toolName, text, timed, budget) {
+  if (!timed) {
+    if (!new RegExp(door.tool, "i").test(toolName)) return { hit: false };
+    if (door.pattern === undefined) return { hit: true };
+    return { hit: new RegExp(door.pattern, "i").test(text) };
+  }
+  const tool = timedTest(door.tool, toolName, budget);
+  if (!tool.hit || tool.timedOut || door.pattern === undefined) return tool;
+  return timedTest(door.pattern, text, budget);
+}
+
+// `timed` is a Set of doors whose regexes come from a project or user file; they run
+// under a time limit, and a timeout counts as a match. A timed-out door is returned
+// as a copy with `timedOut: true`.
+function matchDoor(doors, toolName, toolInput, { timed } = {}) {
   const name = typeof toolName === "string" ? toolName : "";
   const text = commandText(toolInput);
+  const budget = { left: TOTAL_TIMEOUT_MS };
   let firstAsk = null;
   for (const door of doors) {
-    if (!doorMatches(door, name, text)) continue;
-    if (door.action === "deny") return door;
-    if (firstAsk === null) firstAsk = door;
+    const res = doorMatches(door, name, text, Boolean(timed && timed.has(door)), budget);
+    if (!res.hit) continue;
+    const found = res.timedOut ? { ...door, timedOut: true } : door;
+    if (door.action === "deny") return found;
+    if (firstAsk === null) firstAsk = found;
   }
   return firstAsk;
 }
@@ -73,6 +108,11 @@ function sameDoorExceptAction(a, b) {
   return a.group === b.group && a.tool === b.tool && a.pattern === b.pattern;
 }
 
+// { "name": "...", "action": "deny" } with no tool and no pattern raises a door by name.
+function isRaiseByName(door) {
+  return isObject(door) && typeof door.name === "string" && door.tool === undefined && door.pattern === undefined;
+}
+
 function applyProject(doors, project, warnings) {
   if (project === undefined || project === null) return;
   if (!isObject(project) || !Array.isArray(project.doors)) {
@@ -80,6 +120,12 @@ function applyProject(doors, project, warnings) {
     return;
   }
   for (const door of project.doors) {
+    if (isRaiseByName(door)) {
+      const index = doors.findIndex((d) => d.name === door.name);
+      if (index !== -1 && door.action === "deny") doors[index] = { ...doors[index], action: "deny" };
+      else warnings.push(`project door ${door.name} skipped: a name-only entry can only raise an existing door to deny`);
+      continue;
+    }
     const problem = doorProblem(door);
     if (problem) {
       warnings.push(`project door ${label(door)} skipped: ${problem}`);
@@ -139,6 +185,7 @@ function mergeDoors(defaults, project, user) {
 }
 
 // Missing file: undefined, no warning. Unreadable or invalid JSON: undefined plus a warning.
+// A leading UTF-8 byte-order mark (Windows PowerShell 5.1 writes one) is ignored.
 function readJsonFile(file, warnings) {
   let text;
   try {
@@ -147,6 +194,7 @@ function readJsonFile(file, warnings) {
     if (err.code !== "ENOENT") warnings.push(`cannot read ${file}: ${err.message}`);
     return undefined;
   }
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   try {
     return JSON.parse(text);
   } catch (err) {
@@ -155,30 +203,103 @@ function readJsonFile(file, warnings) {
   }
 }
 
-function loadDoors({ pluginRoot, cwd, home }) {
+function sameDir(a, b) {
+  const x = path.resolve(a);
+  const y = path.resolve(b);
+  return process.platform === "win32" ? x.toLowerCase() === y.toLowerCase() : x === y;
+}
+
+// Project files are read from CLAUDE_PROJECT_DIR (projectDir) and from cwd; both apply.
+function projectDirs(projectDir, cwd) {
+  const dirs = [];
+  for (const dir of [projectDir, cwd]) {
+    if (typeof dir !== "string" || dir === "") continue;
+    if (!dirs.some((d) => sameDir(d, dir))) dirs.push(dir);
+  }
+  return dirs;
+}
+
+// Returns { doors, warnings, timed, defaultsBroken }. `timed` holds the doors whose
+// regexes did not come from the plugin's own default file.
+function loadDoors({ pluginRoot, cwd, home, projectDir }) {
   const warnings = [];
-  let defaults = readJsonFile(path.join(pluginRoot, "hooks", "default-doors.json"), warnings);
-  if (!Array.isArray(defaults)) defaults = [];
-  const project = readJsonFile(path.join(cwd, ".claude", "one-way-doors.json"), warnings);
+  const defaultsFile = path.join(pluginRoot, "hooks", "default-doors.json");
+  let defaults = readJsonFile(defaultsFile, warnings);
+  let defaultsBroken = false;
+  if (!Array.isArray(defaults)) {
+    defaultsBroken = true;
+    defaults = [];
+  } else {
+    for (const door of defaults) {
+      const problem = doorProblem(door);
+      if (problem) {
+        defaultsBroken = true;
+        warnings.push(`default door ${label(door)} invalid: ${problem}`);
+      }
+    }
+    if (defaultsBroken) defaults = [];
+  }
+  const doors = defaults.slice();
+  for (const dir of projectDirs(projectDir, cwd)) {
+    const project = readJsonFile(path.join(dir, ".claude", "one-way-doors.json"), warnings);
+    applyProject(doors, project, warnings);
+  }
   const user = readJsonFile(path.join(home, ".claude", "proof-first-doors.json"), warnings);
-  const merged = mergeDoors(defaults, project, user);
-  return { doors: merged.doors, warnings: warnings.concat(merged.warnings) };
+  applyUser(doors, user, warnings);
+  const plain = new Set(defaults);
+  const timed = new Set(doors.filter((d) => !plain.has(d)));
+  return { doors, warnings, timed, defaultsBroken };
+}
+
+const WATCHED_TOOL = /^(?:Bash|PowerShell)$|^mcp__/i;
+
+function output(decision, reason, warnings) {
+  const result = {};
+  if (decision !== null) {
+    let text = reason;
+    if (warnings.length > 0) text += ` Door file problem: ${warnings.join("; ")}`;
+    result.hookSpecificOutput = {
+      hookEventName: "PreToolUse",
+      permissionDecision: decision,
+      permissionDecisionReason: text,
+    };
+  }
+  if (warnings.length > 0) result.systemMessage = `proof-first: Door file problem: ${warnings.join("; ")}`;
+  return Object.keys(result).length > 0 ? result : null;
+}
+
+function doorReason(door) {
+  const note = door.timedOut ? " (its pattern timed out, so it counts as a match)" : "";
+  if (door.action === "deny") {
+    return `Blocked by a one-way door (${door.group}): ${door.name}${note}. Ask the user to do this themselves.`;
+  }
+  return `One-way door (${door.group}): ${door.name}${note}. This cannot be undone. Approve only if you intend it.`;
 }
 
 function decide(input, env) {
   if (!isObject(input) || typeof input.tool_name !== "string") return null;
-  const { doors, warnings } = loadDoors(env);
-  const door = matchDoor(doors, input.tool_name, input.tool_input);
-  if (door === null) return null;
-  let reason = `One-way door (${door.group}): ${door.name}. This cannot be undone. Approve only if you intend it.`;
-  if (warnings.length > 0) reason += ` Door file problem: ${warnings.join("; ")}`;
-  return {
-    hookSpecificOutput: {
-      hookEventName: "PreToolUse",
-      permissionDecision: door.action,
-      permissionDecisionReason: reason,
-    },
-  };
+  const { doors, warnings, timed, defaultsBroken } = loadDoors(env);
+  const toolName = input.tool_name;
+  if (defaultsBroken) {
+    if (!WATCHED_TOOL.test(toolName)) return output(null, "", warnings);
+    return output("ask", "One-way door list unreadable, so every shell and MCP call asks. Reinstall the plugin.", warnings);
+  }
+  const text = commandText(input.tool_input);
+  if (text.length > MAX_COMMAND_LENGTH) {
+    const covering = doors.filter((d) => d.pattern !== undefined && regexTestSafe(d.tool, toolName));
+    if (covering.length > 0) {
+      const decision = covering.some((d) => d.action === "deny") ? "deny" : "ask";
+      return output(decision, `Command too long to inspect for one-way doors (${text.length} characters, limit ${MAX_COMMAND_LENGTH}).`, warnings);
+    }
+  }
+  const door = matchDoor(doors, toolName, input.tool_input, { timed });
+  if (door === null) return output(null, "", warnings);
+  return output(door.action, doorReason(door), warnings);
 }
 
-module.exports = { commandText, matchDoor, mergeDoors, loadDoors, decide };
+// Tool-name test for the length cap; a slow or failing tool regex counts as covering.
+function regexTestSafe(source, text) {
+  return timedTest(source, text, { left: PATTERN_TIMEOUT_MS }).hit;
+}
+
+module.exports = { commandText, matchDoor, mergeDoors, loadDoors, decide, MAX_COMMAND_LENGTH };

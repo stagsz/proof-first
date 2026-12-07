@@ -6,9 +6,12 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
+const baseEnv = { ...process.env };
+delete baseEnv.CLAUDE_PROJECT_DIR;
+
 const script = path.resolve(__dirname, "..", "hooks", "one-way-door.js");
 
-function run(stdinFor, setup) {
+function run(stdinFor, setup, extraEnv) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "pf-cwd-"));
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pf-home-"));
   try {
@@ -16,7 +19,7 @@ function run(stdinFor, setup) {
     const res = spawnSync(process.execPath, [script], {
       input: stdinFor(cwd),
       encoding: "utf8",
-      env: { ...process.env, USERPROFILE: home, HOME: home },
+      env: { ...baseEnv, USERPROFILE: home, HOME: home, ...(extraEnv ? extraEnv({ cwd, home }) : {}) },
     });
     return res;
   } finally {
@@ -86,4 +89,43 @@ test("user disable allows", () => {
     writeJson(home, "proof-first-doors.json", JSON.stringify({ disable: ["git-push"] })));
   assert.strictEqual(res.status, 0);
   assert.strictEqual(res.stdout, "");
+});
+
+test("call without tool_input asks only for a tool-name door", () => {
+  let res = run(() => JSON.stringify({ tool_name: "Bash" }));
+  assert.strictEqual(res.status, 0);
+  assert.strictEqual(res.stdout, "");
+  res = run(() => JSON.stringify({ tool_name: "mcp__gmail__send_message" }));
+  assert.strictEqual(res.status, 0);
+  assert.strictEqual(JSON.parse(res.stdout).hookSpecificOutput.permissionDecision, "ask");
+});
+
+test("project deny door is found through CLAUDE_PROJECT_DIR from a subdirectory", () => {
+  const door = { name: "no-make-deploy", group: "publishing", tool: "^Bash$", pattern: "make\\s+deploy", action: "deny" };
+  const sub = (cwd) => path.join(cwd, "src");
+  const res = run(
+    (cwd) => JSON.stringify({ tool_name: "Bash", tool_input: { command: "make deploy" }, cwd: sub(cwd) }),
+    ({ cwd }) => {
+      fs.mkdirSync(sub(cwd));
+      writeJson(cwd, "one-way-doors.json", JSON.stringify({ doors: [door] }));
+    },
+    ({ cwd }) => ({ CLAUDE_PROJECT_DIR: cwd }),
+  );
+  assert.strictEqual(res.status, 0);
+  assert.strictEqual(JSON.parse(res.stdout).hookSpecificOutput.permissionDecision, "deny");
+});
+
+test("broken project file is reported on a harmless command", () => {
+  const res = run(call("ls"), ({ cwd }) => writeJson(cwd, "one-way-doors.json", "{bad"));
+  assert.strictEqual(res.status, 0);
+  const out = JSON.parse(res.stdout);
+  assert.strictEqual(out.hookSpecificOutput, undefined);
+  assert.match(out.systemMessage, /Door file problem/);
+});
+
+test("project file saved with a byte-order mark is applied", () => {
+  const res = run(call("git push"), ({ cwd }) =>
+    writeJson(cwd, "one-way-doors.json", "﻿" + JSON.stringify({ doors: [{ name: "git-push", action: "deny" }] })));
+  assert.strictEqual(res.status, 0);
+  assert.strictEqual(JSON.parse(res.stdout).hookSpecificOutput.permissionDecision, "deny");
 });
