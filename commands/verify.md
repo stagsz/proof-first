@@ -10,7 +10,7 @@ Verify the current change with the `independent-verifier` agent. If `$ARGUMENTS`
    - where the deliverable is and how to start it
    - the project's feature map path, if one exists
 
-   Leave out your reasoning, summary, claimed result and the `builder/` path. Tell it to write only to the `verifier/` path and not to open `builder/`.
+   Leave out your reasoning, summary and claimed result. Do not give the `builder/` path as something to read; name that folder only as forbidden. Tell it to write only to the `verifier/` path (all of its files, the video included) and not to open `builder/`.
 2. Dispatch `independent-verifier` with that brief.
 3. Show its verdict block unchanged.
 4. On FAIL, list every problem it found, with its reproduction steps, without softening.

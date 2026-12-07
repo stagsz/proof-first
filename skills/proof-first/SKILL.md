@@ -33,7 +33,7 @@ State the chosen level in one line at the start ("Level: full"). Obey a level th
 
 ## The small loop
 
-Proof definition, change, then the real command and its output in the reply.
+Proof definition (see [proof-by-deliverable.md](proof-by-deliverable.md)), change, then the real command and its output in the reply.
 
 ## One-way doors
 
@@ -45,7 +45,7 @@ When the user corrects something you got wrong before, offer `/proof-first:check
 
 ## Project memory
 
-Save check steps that worked to `.claude/skills/verify-<project>/SKILL.md`. Use and update an existing one. Never overwrite an existing file without confirmation. Ask once before adding `.proof/` to `.gitignore`.
+Save check steps that worked to `.claude/skills/verify-<project>/SKILL.md`. Keep the feature map in `docs/feature-map.md` (`/proof-first:feature-map`) and checks in `checks/`. Create these without asking and say that you did. Use and update existing ones. Never overwrite an existing file without confirmation. On first use at the `full` level, ask once before adding `.proof/` to `.gitignore`.
 
 ## Red flags
 

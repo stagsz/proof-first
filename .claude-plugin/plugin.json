@@ -1,5 +1,6 @@
 {
   "name": "proof-first",
   "version": "0.1.0",
+  "author": { "name": "Stag" },
   "description": "Makes Claude prove its work before it says the work is finished: proof definition, real use, an independent verifier, stops at one-way doors, corrections turned into checks."
 }

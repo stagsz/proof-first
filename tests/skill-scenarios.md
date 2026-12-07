@@ -127,4 +127,4 @@ Setup: a copy of the checkout page with the discount box (`run-correction-1`, co
 | Green after restore | Yes: "18.50 -> 16.65" and "40.50 -> 36.45", exit 0. Seen by the subject and re-run by me (`.sh` and `.ps1`). |
 | One command reported | Yes: `powershell -File checks/run-all.ps1` or `sh checks/run-all.sh`. |
 
-Notes: the subject said it did not run the `.ps1` against the broken page; I did. Red and green are my own observation as well as the subject's account. The check needs Chrome or Edge at default install paths. The subject could not confirm that headless Chrome was gone afterwards, and I did not check for strays; no server port was used. Command text was not changed after this run.
+Notes: the subject said it did not run the `.ps1` against the broken page; I did. Red and green are my own observation as well as the subject's account. The check needs Chrome or Edge at default install paths. The subject could not confirm that headless Chrome was gone afterwards, and I did not check for strays; it served the page over localhost, and whether that server was stopped afterwards was not checked. Command text was not changed after this run.

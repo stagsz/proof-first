@@ -16,4 +16,4 @@ Create or update the project's feature map at `docs/feature-map.md`. If `$ARGUME
    - How to reach it: the steps from the start of the app.
    - Last checked: the date you last used it.
 3. If `docs/feature-map.md` already exists, update the rows you re-checked and add new ones. Show the diff to the user before writing the file.
-4. If the file does not exist, show the table and write the file once the user agrees.
+4. If the file does not exist, write it and tell the user you created it and where.
