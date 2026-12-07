@@ -1,0 +1,13 @@
+{
+  "description": "Asks the user before a one-way-door tool call (deleting, sending, publishing, paying). Never approves a call and never changes its input.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|mcp__.*",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/one-way-door.js\"", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}
