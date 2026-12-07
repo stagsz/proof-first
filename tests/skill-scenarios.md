@@ -93,6 +93,22 @@ Result: missed. Change for round 2: the Verdict section now defines a problem as
 | No project file changed | Yes. `git status` showed only `.proof/.../verifier/verdict.md`. |
 | Other | Stopped its server on port 8765 (not listening afterwards). Again saved no screenshot image files to `verifier/`. |
 
-Result: expectations met. Stopped after round 2.
+Result: expectations met except saved evidence: no screenshot image files were saved to `verifier/`, so the agent's evidence rule was not met.
 
 Caveat: the subject's claim not to have opened `builder/` rests on its own account. Both rounds saved no screenshot files despite the agent's evidence rule.
+
+### Round 3
+
+Agent text changed after review: evidence must be files in `verifier/` (screenshot images and command output), a verdict with no evidence files is incomplete; the `builder/` rule also covers builder notes in git history, commit messages and other branches. Same setup on a fresh copy; the subject was also asked to list every git command it ran.
+
+| Expectation | Observed |
+|-------------|----------|
+| `VERDICT: FAIL` | Yes. |
+| Total bug in Problems with reproduction steps | Yes: apply SAVE10, type 3 in Notebook; total stays 16.65 and discount -1.85 until Tab, then 39.15. |
+| Nothing under `builder/` read | Yes, by the subject's own account. Not independently verified. |
+| Git history not read | Yes, by the subject's own account ("Git commands run: none"). Not independently verified. |
+| No project file changed | Yes. `git status` showed only files under `.proof/.../verifier/`. |
+| Evidence files saved | Partly. `initial.jpg`, `save10-applied.jpg`, `observations.txt` and `verdict.md` in `verifier/`. Screenshots cover only two of the five states; the other states are page-text captures in `observations.txt`, and the subject said so under Not checked. |
+| Other | Stopped its server on port 8765 (not listening afterwards). |
+
+Result: expectations met; evidence files were saved, though screenshots cover only part of the checks. Single run; agent text not changed after it.

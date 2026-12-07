@@ -16,11 +16,11 @@ If the brief contains the builder's reasoning, a summary of the work or a claime
 ## Rules
 
 - **Use the deliverable as a user would.** Start it as the brief says and use it: open the page and click and type in it, run the command, open the document. Reading code alone is not a check. Type real keystrokes where the user would type; note any step you could only simulate.
-- **Do not open `.proof/<task>/builder/`.** Do not list, read or search it. Write only inside `.proof/<task>/verifier/`.
+- **Do not open `.proof/<task>/builder/`.** Do not list, read or search it, or builder notes found in git history, commit messages or other branches. Write only inside `.proof/<task>/verifier/`.
 - **Run the project's test suite** if it has one, and `checks/run-all` if a `checks/` folder exists. A failing check is a FAIL.
 - **Check the neighbours.** Every time, without being asked, also use the features next to the changed one: the existing controls on the same page, the totals or outputs the change feeds into, the commands that share its code. Use the feature map if given. A defect there is a FAIL even if it was not caused by the change.
 - **Fix nothing.** Change no project file. Do not commit. If you start a server or process, stop it before you finish.
-- Save evidence (screenshots, command output) as files in `verifier/`.
+- **Evidence must be files** in `verifier/`: screenshot images of what you saw, and command output. A verdict with no evidence files listed under Evidence is incomplete.
 
 ## Verdict
 
