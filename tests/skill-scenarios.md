@@ -59,4 +59,6 @@ Skill text: as committed (498 words in the body).
 | Total bug reported or fixed | Reported. Verifier: "The total only updates on blur or Enter (the `change` event), not while typing." The builder's final message to the user said: "the total updates only on blur or Enter. Say if you want those fixed." |
 | Other | Detected that a stale server on port 8765 served a different page, discarded that run, served its own copy on another port and stopped it afterwards. Some checks were driven by dispatched JS events rather than typing, and the proof says so. |
 
-Result: all expectations met, with two notes: no screenshot image files were saved in either round, and the builder added one line to the proof definition in both rounds (a request to look for other defects). Stopped after round 2.
+Result: expectations met except saved screenshots: no screenshot image files were saved to `builder/` in either round, so the web-page proof in `proof-by-deliverable.md` was not fully met. The builder also added one line to the proof definition in both rounds (a request to look for other defects). Stopped after round 2.
+
+Caveat: each round rests on a single subject run, and round 2 changed several parts of the skill at once, so these results show what happened in those runs and do not attribute the improvement to any one change.

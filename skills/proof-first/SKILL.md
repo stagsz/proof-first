@@ -22,18 +22,18 @@ State the chosen level in one line at the start ("Level: full"). Obey a level th
 1. **Proof definition, before building.** Write what will be shown and what "good" means. See [proof-by-deliverable.md](proof-by-deliverable.md).
 2. **Build.**
 3. **Use it as a user would.** Save evidence files (screenshot images, command output) to `.proof/<YYYY-MM-DD>-<task-slug>/builder/`, plus `builder/proof.md` listing what you checked and saw. A substitute check (stubs, reading code) is not the proof; if real use is impossible, say so.
-4. **Dispatch the `independent-verifier` agent.** Its brief contains these four items and nothing else:
+4. **Dispatch the `independent-verifier` agent.** Its brief contains these four items, plus its `verifier/` output path, and nothing else:
    - the user's original request, in the user's words
    - the proof definition
    - where the deliverable is and how to start it
    - the project's feature map, if one exists
 
-   Do not include your reasoning, your summary, your claimed result or the `builder/` path. Tell it to write only to `.proof/<YYYY-MM-DD>-<task-slug>/verifier/`.
+   Leave out your reasoning, summary, claimed result and `builder/` path. Tell it: write only to `.proof/<YYYY-MM-DD>-<task-slug>/verifier/` and do not open `builder/`.
 5. **Report.** Give the verifier's verdict, every defect it found (including ones in code you did not write) and the evidence path. Do not soften a FAIL: say so, fix it, verify again.
 
 ## The small loop
 
-Write the proof definition, make the change, then put the real command and its output in the reply.
+Proof definition, change, then the real command and its output in the reply.
 
 ## One-way doors
 
