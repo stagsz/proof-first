@@ -8,6 +8,8 @@
 | Slide deck | Every slide opened and screenshotted |
 | Automation | One real example run from start to end, with the output |
 
+Video of the check when `ffmpeg` is available, in addition to the listed proof.
+
 What "good" must name, per row:
 
 - Web page or app: each changed control used, the value it showed, and each neighbouring control that still works.
