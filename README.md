@@ -62,11 +62,13 @@ A project file can only add doors or raise an existing default door from `ask` t
 ```json
 {
   "doors": [
-    { "name": "deploy-prod", "group": "publishing", "tool": "^(Bash|PowerShell)$", "pattern": "\bdeploy\s+--prod\b", "action": "ask" },
-    { "name": "git-push", "group": "publishing", "tool": "^(Bash|PowerShell)$", "pattern": "(?:^|[;&|(\s])git\s+(?:-C\s+\S+\s+)?push(?=\s|$|;)", "action": "deny" }
+    { "name": "deploy-prod", "group": "publishing", "tool": "^(Bash|PowerShell)$", "pattern": "\\bdeploy\\s+--prod\\b", "action": "ask" },
+    { "name": "git-push", "group": "publishing", "tool": "^(Bash|PowerShell)$", "pattern": "(?:^|[;&|(\\s])git\\s+(?:-C\\s+\\S+\\s+)?push(?=\\s|$|;)", "action": "deny" }
   ]
 }
 ```
+
+Regexes inside JSON strings need every backslash doubled (`\\s`, `\\b`), as in `hooks/default-doors.json`.
 
 The second entry raises the default `git-push` door to `deny`. It must repeat `group`, `tool` and `pattern` exactly. Any other change to a default door is skipped with a warning.
 
@@ -78,7 +80,7 @@ Only you can weaken the defaults. The plugin never writes this file; create it b
 {
   "disable": ["publish-package"],
   "doors": [
-    { "name": "git-push", "group": "publishing", "tool": "^(Bash|PowerShell)$", "pattern": "(?:^|[;&|(\s])git\s+(?:-C\s+\S+\s+)?push(?=\s|$|;)", "action": "deny" }
+    { "name": "git-push", "group": "publishing", "tool": "^(Bash|PowerShell)$", "pattern": "(?:^|[;&|(\\s])git\\s+(?:-C\\s+\\S+\\s+)?push(?=\\s|$|;)", "action": "deny" }
   ]
 }
 ```
