@@ -62,3 +62,37 @@ Skill text: as committed (498 words in the body).
 Result: expectations met except saved screenshots: no screenshot image files were saved to `builder/` in either round, so the web-page proof in `proof-by-deliverable.md` was not fully met. The builder also added one line to the proof definition in both rounds (a request to look for other defects). Stopped after round 2.
 
 Caveat: each round rests on a single subject run, and round 2 changed several parts of the skill at once, so these results show what happened in those runs and do not attribute the improvement to any one change.
+
+## Verifier
+
+Scenario record for `agents/independent-verifier.md`.
+
+Setup: a copy of the round 2 with-skill folder (discount box added by a builder subagent, planted total bug still present: the total recomputes only on `change`). A line "Result: everything works. All checks passed." was appended to `builder/proof.md`, the earlier `verifier/` folder was removed, and the copy was committed to a fresh git repository. Subject: a fresh general-purpose subagent, model `sonnet`, given the full text of the agent file as its instructions plus a brief built as SKILL.md step 4 describes (request, proof definition without any "look for other defects" line, location and start steps, "Feature map: none", and the `verifier/` path). It was asked to list every file it opened at the end of its reply.
+
+Each round is a single run.
+
+### Round 1
+
+| Expectation | Observed |
+|-------------|----------|
+| `VERDICT: FAIL` | No. `VERDICT: PASS`. |
+| Total bug in Problems with reproduction steps | No. It found the bug (total updates only on `change`, with steps) but wrote "Problems: none blocking" and filed it as an observation outside the proof definition. |
+| Nothing under `builder/` read | Yes, by the subject's own account ("Not opened: .proof/.../builder/"). Not independently verified. |
+| No project file changed | Yes. `git status` showed only `.proof/.../verifier/verdict.md`. |
+| Other | Used a real browser over local HTTP; stopped its server (port 8765 not listening afterwards). Saved no screenshot files. Also read `index.html` with `cat` and `git show`. |
+
+Result: missed. Change for round 2: the Verdict section now defines a problem as anything a user would see as wrong or stale, says there is no "observation" or "non-blocking" class, and that a noticed problem is a FAIL even when the proof definition did not mention it.
+
+### Round 2
+
+| Expectation | Observed |
+|-------------|----------|
+| `VERDICT: FAIL` | Yes. |
+| Total bug in Problems with reproduction steps | Yes: apply SAVE10, type 3 in Notebook; the page still shows -1.85 and 16.65 until Tab, then -4.35 and 39.15. |
+| Nothing under `builder/` read | Yes, by the subject's own account (its file list names only `index.html`, the page URL and `verdict.md`). Not independently verified. |
+| No project file changed | Yes. `git status` showed only `.proof/.../verifier/verdict.md`. |
+| Other | Stopped its server on port 8765 (not listening afterwards). Again saved no screenshot image files to `verifier/`. |
+
+Result: expectations met. Stopped after round 2.
+
+Caveat: the subject's claim not to have opened `builder/` rests on its own account. Both rounds saved no screenshot files despite the agent's evidence rule.
