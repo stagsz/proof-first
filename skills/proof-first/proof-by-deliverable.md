@@ -8,7 +8,7 @@
 | Slide deck | Every slide opened and screenshotted |
 | Automation | One real example run from start to end, with the output |
 
-Video of the check when `ffmpeg` is available, in addition to the listed proof.
+Video of the check when `ffmpeg` is available, in addition to the listed proof. The window must stay in front and unobstructed for the whole recording; an all-black result (exit 3) goes under Not checked.
 
 What "good" must name, per row:
 
