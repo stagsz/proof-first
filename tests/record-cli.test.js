@@ -38,3 +38,16 @@ test("--check exits 0 or 1 and prints one non-empty line", () => {
   const lines = r.stdout.split("\n").filter((l) => l.trim() !== "");
   assert.strictEqual(lines.length, 1);
 });
+
+test("title matching no window exits 2 and writes no file", { skip: process.platform !== "win32" }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rec-"));
+  const out = path.join(dir, "sub", "a.mp4");
+  try {
+    const r = run(["--title", "No such window 7f3a9", "--out", out, "--seconds", "3"]);
+    assert.strictEqual(r.status, 2);
+    assert.ok(r.stderr.includes("No such window 7f3a9"));
+    assert.strictEqual(fs.existsSync(path.dirname(out)), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
