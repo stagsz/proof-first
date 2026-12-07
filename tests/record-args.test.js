@@ -1,13 +1,15 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const { validate, validateRect, buildArgs, available, parseBlackdetect, isAllBlack } = require("../scripts/lib/record-args.js");
+const {
+  validate, validateRect, buildArgs, available, parseBlackdetect, isAllBlack, parseArgs, parseDuration, ffmpegExitCode, FFMPEG_FAILED,
+} = require("../scripts/lib/record-args.js");
 
 const ok = { title: "Checkout", out: "a.mp4", seconds: 20 };
 
 test("buildArgs returns the exact ffmpeg argument list", () => {
   assert.deepStrictEqual(buildArgs({ rect: { x: 10, y: 20, width: 640, height: 480 }, out: "a.mp4", seconds: 20 }), [
-    "-y", "-f", "gdigrab", "-framerate", "15", "-offset_x", "10", "-offset_y", "20",
+    "-nostdin", "-y", "-f", "gdigrab", "-framerate", "15", "-offset_x", "10", "-offset_y", "20",
     "-video_size", "640x480", "-i", "desktop", "-t", "20", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
     "-c:v", "libx264", "-pix_fmt", "yuv420p", "a.mp4",
   ]);
@@ -65,4 +67,38 @@ test("available only on win32 with ffmpeg", () => {
   const r = available({ platform: "win32", hasFfmpeg: true });
   assert.strictEqual(r.ok, true);
   assert.ok(r.reason.length > 0);
+});
+
+test("parseArgs reads flag values", () => {
+  assert.deepStrictEqual(parseArgs(["--title", "T", "--out", "a.mp4", "--seconds", "5"]),
+    { title: "T", out: "a.mp4", rawSeconds: "5", error: null });
+});
+
+test("parseArgs does not let a flag swallow the next flag", () => {
+  const r = parseArgs(["--title", "--out", "a.mp4", "--seconds", "5"]);
+  assert.match(r.error, /--title/);
+  assert.match(r.error, /value/);
+});
+
+test("validate prints the raw text of a non-numeric seconds value", () => {
+  const msg = validate({ ...ok, seconds: Number("abc"), rawSeconds: "abc" });
+  assert.match(msg, /"abc"/);
+  assert.doesNotMatch(msg, /null/);
+});
+
+test("parseDuration reads the duration ffmpeg reports", () => {
+  assert.strictEqual(parseDuration("  Duration: 00:01:02.50, start: 0.000000, bitrate: 5 kb/s"), 62.5);
+  assert.strictEqual(parseDuration("no duration here"), null);
+});
+
+test("isAllBlack compares with the measured duration", () => {
+  const black = [{ start: 0, end: 2.0, duration: 2.0 }];
+  assert.strictEqual(isAllBlack(black, 2.0), true);
+  assert.strictEqual(isAllBlack(black, 5), false);
+});
+
+test("any ffmpeg failure maps to one documented exit code", () => {
+  assert.strictEqual(FFMPEG_FAILED, 4);
+  for (const s of [1, 2, 3, 255, null]) assert.strictEqual(ffmpegExitCode(s), 4);
+  assert.strictEqual(ffmpegExitCode(0), 0);
 });

@@ -51,3 +51,15 @@ test("title matching no window exits 2 and writes no file", { skip: process.plat
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a flag without a value exits 2 and names the flag", () => {
+  const r = run(["--title", "--out", "a.mp4", "--seconds", "5"]);
+  assert.strictEqual(r.status, 2);
+  assert.ok(r.stderr.includes("--title"));
+});
+
+test("non-numeric seconds is reported with its raw text", () => {
+  const r = run(["--title", "X", "--out", "a.mp4", "--seconds", "abc"]);
+  assert.strictEqual(r.status, 2);
+  assert.ok(r.stderr.includes('"abc"'));
+});

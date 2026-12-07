@@ -2,7 +2,33 @@
 
 /** Argument building and validation for the optional ffmpeg window recording. */
 
-function validate({ title, out, seconds }) {
+// Exit code for any ffmpeg failure, so it cannot collide with this script's own codes.
+const FFMPEG_FAILED = 4;
+
+function ffmpegExitCode(status) {
+  return status === 0 ? 0 : FFMPEG_FAILED;
+}
+
+const FLAGS = ["--title", "--out", "--seconds"];
+
+/** Reads --title, --out and --seconds. A value that starts with "--" counts as missing. */
+function parseArgs(argv) {
+  const result = { title: undefined, out: undefined, rawSeconds: undefined, error: null };
+  const keys = { "--title": "title", "--out": "out", "--seconds": "rawSeconds" };
+  for (const flag of FLAGS) {
+    const i = argv.indexOf(flag);
+    if (i < 0) continue;
+    const value = argv[i + 1];
+    if (value === undefined || value.startsWith("--")) {
+      result.error = `${flag} needs a value, got ${value === undefined ? "nothing" : JSON.stringify(value)}`;
+      return result;
+    }
+    result[keys[flag]] = value;
+  }
+  return result;
+}
+
+function validate({ title, out, seconds, rawSeconds }) {
   if (typeof title !== "string" || title.trim() === "") {
     return `title must be a non-empty string, got ${JSON.stringify(title)}`;
   }
@@ -13,7 +39,8 @@ function validate({ title, out, seconds }) {
     return `out must end with .mp4, got ${JSON.stringify(out)}`;
   }
   if (!Number.isInteger(seconds) || seconds < 1 || seconds > 300) {
-    return `seconds must be an integer from 1 to 300, got ${JSON.stringify(seconds)}`;
+    const shown = rawSeconds !== undefined ? rawSeconds : seconds;
+    return `seconds must be an integer from 1 to 300, got ${JSON.stringify(shown)}`;
   }
   return null;
 }
@@ -38,7 +65,7 @@ function validateRect(rect) {
 // Captures a screen area of the composited desktop, so GPU-drawn windows are not black.
 function buildArgs({ rect, out, seconds }) {
   return [
-    "-y", "-f", "gdigrab", "-framerate", "15",
+    "-nostdin", "-y", "-f", "gdigrab", "-framerate", "15",
     "-offset_x", String(rect.x), "-offset_y", String(rect.y),
     "-video_size", rect.width + "x" + rect.height, "-i", "desktop",
     "-t", String(seconds), "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
@@ -67,10 +94,20 @@ function parseBlackdetect(stderr) {
   return found;
 }
 
-/** True when the black intervals cover the whole recording (0.2 s tolerance). */
-function isAllBlack(intervals, seconds) {
-  const covered = intervals.reduce((sum, i) => sum + i.duration, 0);
-  return intervals.length > 0 && covered >= seconds - 0.2;
+/** Reads "Duration: HH:MM:SS.xx" from ffmpeg's stderr, in seconds, or null. */
+function parseDuration(stderr) {
+  const m = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(String(stderr));
+  if (!m) return null;
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
 }
 
-module.exports = { validate, validateRect, buildArgs, available, parseBlackdetect, isAllBlack };
+/** True when the black intervals cover the whole measured duration (0.2 s tolerance). */
+function isAllBlack(intervals, duration) {
+  const covered = intervals.reduce((sum, i) => sum + i.duration, 0);
+  return intervals.length > 0 && covered >= duration - 0.2;
+}
+
+module.exports = {
+  validate, validateRect, buildArgs, available, parseBlackdetect, isAllBlack,
+  parseArgs, parseDuration, ffmpegExitCode, FFMPEG_FAILED,
+};
