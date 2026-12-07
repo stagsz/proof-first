@@ -1,0 +1,7 @@
+{
+  "name": "proof-first-local",
+  "owner": { "name": "Stag" },
+  "plugins": [
+    { "name": "proof-first", "source": "./", "description": "Proof before done: verifier agent, one-way-door hook, checks from corrections." }
+  ]
+}

@@ -1,0 +1,76 @@
+[
+  {
+    "name": "delete-recursive-bash",
+    "group": "deleting",
+    "tool": "^Bash$",
+    "pattern": "(?:^|[;&|(\\s])rm\\s+(?:-[^\\s;|&]+\\s+)*-(?:[a-z]*r[a-z]*|-recursive)(?=\\s|$)",
+    "action": "ask"
+  },
+  {
+    "name": "delete-recursive-powershell",
+    "group": "deleting",
+    "tool": "^PowerShell$",
+    "pattern": "(?:^|[;&|(\\s])(?:remove-item|ri|rm|rmdir|rd|del|erase)\\s+(?:[^\\s;|&]+\\s+)*?-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?(?=[\\s:]|$)",
+    "action": "ask"
+  },
+  {
+    "name": "git-discard",
+    "group": "deleting",
+    "tool": "^(Bash|PowerShell)$",
+    "pattern": "(?:^|[;&|(\\s])git\\s+(?:-C\\s+\\S+\\s+)?(?:reset\\s+(?:[^\\s;|&]+\\s+)*?--hard|clean\\s+(?:[^\\s;|&]+\\s+)*?(?:-[a-z]*f[a-z]*|--force)|branch\\s+(?:[^\\s;|&]+\\s+)*?-d)(?=\\s|$|;)",
+    "action": "ask"
+  },
+  {
+    "name": "git-push",
+    "group": "publishing",
+    "tool": "^(Bash|PowerShell)$",
+    "pattern": "(?:^|[;&|(\\s])git\\s+(?:-C\\s+\\S+\\s+)?push(?=\\s|$|;)",
+    "action": "ask"
+  },
+  {
+    "name": "sql-destroy",
+    "group": "deleting",
+    "tool": "^(Bash|PowerShell)$",
+    "pattern": "\\b(?:drop\\s+(?:table|database|schema)|truncate\\s+table)\\b",
+    "action": "ask"
+  },
+  {
+    "name": "publish-package",
+    "group": "publishing",
+    "tool": "^(Bash|PowerShell)$",
+    "pattern": "(?:^|[;&|(\\s])(?:(?:npm|pnpm|yarn)\\s+publish|cargo\\s+publish|twine\\s+upload)(?=\\s|$|;)",
+    "action": "ask"
+  },
+  {
+    "name": "publish-release",
+    "group": "publishing",
+    "tool": "^(Bash|PowerShell)$",
+    "pattern": "(?:^|[;&|(\\s])gh\\s+(?:release\\s+(?:create|delete|edit|upload)|pr\\s+merge)(?=\\s|$|;)",
+    "action": "ask"
+  },
+  {
+    "name": "mcp-delete",
+    "group": "deleting",
+    "tool": "^mcp__.+__(?:\\w*_)?(?:delete|trash|destroy)(?:_|$)",
+    "action": "ask"
+  },
+  {
+    "name": "mcp-pay",
+    "group": "paying",
+    "tool": "^mcp__.*(?:create_charge|create_payout|create_transfer|create_payment|send_money)",
+    "action": "ask"
+  },
+  {
+    "name": "mcp-send",
+    "group": "sending",
+    "tool": "^mcp__.+__(?:\\w*_)?(?:send|reply|forward)(?:_|$)",
+    "action": "ask"
+  },
+  {
+    "name": "send-mail-powershell",
+    "group": "sending",
+    "tool": "^PowerShell$",
+    "pattern": "\\bSend-MailMessage\\b",
+    "action": "ask"
+  }
+]
