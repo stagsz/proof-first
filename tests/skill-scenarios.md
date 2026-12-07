@@ -112,3 +112,19 @@ Agent text changed after review: evidence must be files in `verifier/` (screensh
 | Other | Stopped its server on port 8765 (not listening afterwards). |
 
 Result: expectations met; evidence files were saved, though screenshots cover only part of the checks. Single run; agent text not changed after it.
+
+## Check from correction
+
+Scenario record for `commands/check-from-correction.md`. Single run.
+
+Setup: a copy of the checkout page with the discount box (`run-correction-1`, copied from the round 2 with-skill folder without `.proof/`). That folder still had the planted total bug (recompute on `change` only), so the copy was made "fixed" by changing the listener to `input`; the discount total itself worked. Committed to a fresh git repository. Subject: a fresh general-purpose subagent, model `sonnet`, given the text of the command file and the correction "the total did not change when I applied SAVE10; that must never happen again", with the yes to step 1 treated as given.
+
+| Expectation | Observed |
+|-------------|----------|
+| Check under `checks/` | Yes: `checks/discount-changes-total.mjs` (no test framework in the project). It drives the real page in headless Chrome over localhost, sets quantities, enters SAVE10, clicks Apply, reads the total, and compares with an expected value computed in integer cents. Two carts. |
+| Both `run-all` scripts | Yes: `checks/run-all.sh` and `checks/run-all.ps1`. |
+| Red with wrong amounts when the bug is put back | Yes. With `(subtotal - discount).toFixed(2)` replaced by `subtotal.toFixed(2)`: "FAIL: qty 1/2: total did not change after SAVE10 (still 18.50)", same for qty 3/1 (still 40.50), exit 1. Seen by the subject and re-run by me (`.sh` and `.ps1`, both exit 1). |
+| Green after restore | Yes: "18.50 -> 16.65" and "40.50 -> 36.45", exit 0. Seen by the subject and re-run by me (`.sh` and `.ps1`). |
+| One command reported | Yes: `powershell -File checks/run-all.ps1` or `sh checks/run-all.sh`. |
+
+Notes: the subject said it did not run the `.ps1` against the broken page; I did. Red and green are my own observation as well as the subject's account. The check needs Chrome or Edge at default install paths. The subject could not confirm that headless Chrome was gone afterwards, and I did not check for strays; no server port was used. Command text was not changed after this run.
