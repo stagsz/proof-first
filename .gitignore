@@ -1,2 +1,7 @@
 node_modules/
 .proof/
+.omc/
+.claude-plugin
+.claude
+.proof/
+.superpowers
