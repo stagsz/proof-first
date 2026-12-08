@@ -64,7 +64,7 @@ fifth rule says that a text rule is something an agent can read and still skip.
 
 ## Components
 
-Plugin name: `proof-first`. Location: `<path-to-your-clone>`,
+Plugin name: `proof-first`. It lives in
 its own git repository, never pushed without the owner's request. The folder is
 also a local marketplace (`.claude-plugin/marketplace.json`) so it installs with
 `/plugin marketplace add <path>` then `/plugin install proof-first`.

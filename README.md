@@ -10,16 +10,84 @@ A Claude Code plugin that makes Claude prove its work before it says the work is
 4. A fresh `independent-verifier` agent, given only the request, the proof definition, the deliverable and the feature map, judges the work and checks the neighbouring features.
 5. Sending, deleting, paying and publishing always stop for your approval, and a correction from you can be turned into a check that fails if the mistake returns.
 
+## Why
+
+An agent that says "done" after its own tests pass has checked the logic it imagined, not the thing you will use. The usual results are a page that renders but whose button does nothing, a report whose total no longer matches its rows, or a fix that breaks the control next to it. proof-first changes what "done" means: the work was used the way you would use it, a second agent that never saw the builder's reasoning judged it, and the evidence is in files you can open.
+
+## What is in the plugin
+
+| Part | File | Role |
+|------|------|------|
+| Skill | `skills/proof-first/SKILL.md` | The rules Claude follows: choose a level, write the proof definition, use the result, dispatch the verifier, report. |
+| Proof table | `skills/proof-first/proof-by-deliverable.md` | What counts as proof for each kind of deliverable. |
+| Agent | `agents/independent-verifier.md` | Judges finished work with a fresh context and ends with a fixed verdict block. |
+| Hook | `hooks/one-way-door.js`, `hooks/default-doors.json` | Asks you before a tool call that deletes, sends, publishes or pays. |
+| Commands | `commands/*.md` | `/proof-first:verify`, `/proof-first:feature-map`, `/proof-first:check-from-correction`. |
+| Script | `scripts/record.js` | Optional video of the verifier's check (Windows, needs `ffmpeg`). |
+
+## Requirements
+
+- Claude Code with plugin support.
+- Node.js on PATH. The hook and the video script run with `node` and use only Node's standard library, so there is nothing to `npm install`. The tests were last run on Node 24.
+- Optional: `ffmpeg` on PATH on Windows, for video proof.
+
 ## Install
 
 In Claude Code:
 
 ```
-/plugin marketplace add <path-to-your-clone>\proof-first
+/plugin marketplace add stagsz/proof-first
 /plugin install proof-first@proof-first-local
 ```
 
-Restart Claude Code afterwards. Then do the install check below. Run the tests from the repository root with `node --test`. The plugin uses only Node's standard library.
+The first line adds this GitHub repository (https://github.com/stagsz/proof-first) as a marketplace. The marketplace is named `proof-first-local` in `.claude-plugin/marketplace.json`, which is why the second line ends in `@proof-first-local`.
+
+Restart Claude Code afterwards. Then do the install check below.
+
+To install from a local clone instead, give the folder path: `/plugin marketplace add <path-to-your-clone>`.
+
+### Update and remove
+
+```
+/plugin marketplace update proof-first-local
+/plugin uninstall proof-first@proof-first-local
+```
+
+## How a task runs
+
+At the `full` level a task goes through five steps:
+
+1. **Proof definition.** Before building, Claude writes what it will show you and what "good" means, using the table under "What counts as proof".
+2. **Build.**
+3. **Builder's own proof.** Claude uses the result as a user would and saves screenshots and command output to `.proof/<date>-<task>/builder/`, with a `proof.md` that lists what it checked and saw. Stubs and reading the code do not count; if real use is impossible, Claude must say so.
+4. **Independent verifier.** A fresh agent receives four things only: your request in your words, the proof definition, where the deliverable is and how to start it, and the feature map if one exists. It does not get the builder's reasoning or claimed result and may not open `builder/`. It uses the deliverable, runs the project's tests and `checks/`, tries the neighbouring features, and writes its evidence and verdict to `.proof/<date>-<task>/verifier/`.
+5. **Report.** Claude gives you the verdict unchanged, every defect found (including ones in code it did not write) and the evidence path. A FAIL is reported as a FAIL, then fixed and verified again.
+
+The verifier changes no project file and commits nothing.
+
+## What counts as proof
+
+| Deliverable | Proof | What "good" must name |
+|-------------|-------|-----------------------|
+| Web page or app | Screenshot of it working; each changed control used; links followed | Each changed control, the value it showed, and each neighbouring control that still works |
+| CLI or library | The real command run, with its output | The exact command, its input and the expected output or exit code |
+| Report or analysis | Each number traced to its source cell, file or query | The source of each number |
+| Slide deck | Every slide opened and screenshotted | Each slide by number and what it must show |
+| Automation | One real example run from start to end, with the output | The example input, the expected end result and where it appears |
+
+When `ffmpeg` is available, a video of the check is added to the listed proof.
+
+## Files it creates in your project
+
+| Path | What | When |
+|------|------|------|
+| `.proof/<date>-<task>/builder/` | The builder's evidence and `proof.md` | Each `full` task |
+| `.proof/<date>-<task>/verifier/` | The verifier's evidence, `verdict.md` and `proof.mp4` if recorded | Each `full` task |
+| `docs/feature-map.md` | One row per feature from the user's point of view | `/proof-first:feature-map` |
+| `checks/` | Checks written from your corrections | `/proof-first:check-from-correction`, when the project has no test framework |
+| `.claude/skills/verify-<project>/SKILL.md` | Check steps that worked for this project | As Claude learns them |
+
+Claude creates these without asking and says that it did. It does not overwrite an existing file without your confirmation, and it asks once before adding `.proof/` to `.gitignore`.
 
 ## The three levels
 
@@ -149,6 +217,25 @@ These depend on the Claude Code host and cannot be shown by `node --test`. Confi
 - A `/proof-first:verify` run writes its video, if any, under `.proof/<date>-<task>/verifier/`.
 - A broken `.claude/one-way-doors.json` shows its `systemMessage` warning on a harmless command.
 - A project door applies when the session has changed into a subdirectory.
+
+## Development
+
+Run the tests from the repository root:
+
+```
+node --test
+```
+
+There are 211 tests and no dependencies. They cover the default doors, door matching, loading and merging of the project and user files, the hook's entry point, and the argument parsing and command line of the recording script. `tests/skill-scenarios.md` holds the scenarios used to test the skill's wording by hand.
+
+| Folder | Contents |
+|--------|----------|
+| `.claude-plugin/` | Plugin and marketplace manifests |
+| `skills/`, `agents/`, `commands/` | The skill, the verifier agent and the three commands |
+| `hooks/` | The hook, its door-matching library and the default door list |
+| `scripts/` | The video recording script |
+| `tests/` | The test suite |
+| `docs/` | The design and the build plan |
 
 ## Limits
 

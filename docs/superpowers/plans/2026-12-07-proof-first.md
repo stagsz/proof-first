@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Root: `<path-to-your-clone>`. Own git repository. Commit after each task. Never push.
+- Root: the repository root. Own git repository. Commit after each task. Never push.
 - Every commit message ends with the line `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`.
 - No dependencies beyond Node's standard library. No network calls. No secrets.
 - Must run on Windows 11. Hook command paths go through `${CLAUDE_PLUGIN_ROOT}` and are quoted.
