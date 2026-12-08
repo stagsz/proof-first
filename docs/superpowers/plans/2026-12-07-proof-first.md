@@ -64,7 +64,7 @@ Run `git init` in the root. `.gitignore` contains `node_modules/` and `.proof/`.
 
 ```json
 {
-  "name": "proof-first-local",
+  "name": "proof-first",
   "owner": { "name": "Stag" },
   "plugins": [
     { "name": "proof-first", "source": "./", "description": "Proof before done: verifier agent, one-way-door hook, checks from corrections." }
@@ -406,7 +406,7 @@ Commit `feat: optional ffmpeg video proof for the verifier`.
 
 - [ ] **Step 1: Write `README.md`**
 
-Sections: what it does (the five rules, one line each); install (`/plugin marketplace add <path-to-your-clone>`, then `/plugin install proof-first@proof-first-local`); the three levels; the commands; door files with one example each for the project file and the user file, and the rule that the project file can only add or raise; the verdict format; limits (the hook sees shell commands and named MCP tools only; quoted text that mentions a door command also asks; video proof needs `ffmpeg` on Windows and records one named window that must stay in front; no second model).
+Sections: what it does (the five rules, one line each); install (`/plugin marketplace add <path-to-your-clone>`, then `/plugin install proof-first@proof-first`); the three levels; the commands; door files with one example each for the project file and the user file, and the rule that the project file can only add or raise; the verdict format; limits (the hook sees shell commands and named MCP tools only; quoted text that mentions a door command also asks; video proof needs `ffmpeg` on Windows and records one named window that must stay in front; no second model).
 
 - [ ] **Step 2: Validate the plugin structure**
 

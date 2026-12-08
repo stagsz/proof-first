@@ -1,6 +1,6 @@
 {
-  "name": "proof-first-local",
-  "description": "Local marketplace for the proof-first plugin.",
+  "name": "proof-first",
+  "description": "Marketplace for the proof-first plugin.",
   "owner": { "name": "Stag" },
   "plugins": [
     { "name": "proof-first", "source": "./", "description": "Proof before done: verifier agent, one-way-door hook, checks from corrections." }

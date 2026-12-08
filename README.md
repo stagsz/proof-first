@@ -37,10 +37,10 @@ In Claude Code:
 
 ```
 /plugin marketplace add stagsz/proof-first
-/plugin install proof-first@proof-first-local
+/plugin install proof-first@proof-first
 ```
 
-The first line adds this GitHub repository (https://github.com/stagsz/proof-first) as a marketplace. The marketplace is named `proof-first-local` in `.claude-plugin/marketplace.json`, which is why the second line ends in `@proof-first-local`.
+The first line adds this GitHub repository (https://github.com/stagsz/proof-first) as a marketplace. The marketplace and the plugin are both named `proof-first`, so the second line reads `proof-first@proof-first` (plugin, then marketplace).
 
 Restart Claude Code afterwards. Then do the install check below.
 
@@ -49,8 +49,8 @@ To install from a local clone instead, give the folder path: `/plugin marketplac
 ### Update and remove
 
 ```
-/plugin marketplace update proof-first-local
-/plugin uninstall proof-first@proof-first-local
+/plugin marketplace update proof-first
+/plugin uninstall proof-first@proof-first
 ```
 
 ## How a task runs
