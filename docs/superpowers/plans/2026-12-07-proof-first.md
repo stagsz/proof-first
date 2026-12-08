@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node.js 22 standard library only (`node:test`, `node:assert`, `node:fs`, `node:path`, `node:os`, `node:child_process` in tests). Markdown with YAML frontmatter.
 
-**Spec:** `docs/2026-12-07-proof-first-design.md` (read it before any task; the section "Decisions after the design review" is binding).
+**Spec:** `docs/proof-first-design.md` (read it before any task; the section "Decisions after the design review" is binding).
 
 ## Global Constraints
 

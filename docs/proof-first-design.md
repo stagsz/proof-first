@@ -1,6 +1,6 @@
 # proof-first: design
 
-Date: 2026-12-07. Status: draft, awaiting approval.
+Status: draft, awaiting approval.
 
 ## Intent
 
@@ -167,7 +167,7 @@ fall back to the defaults; it never fails open by crashing.
   the thing on purpose, see the check fail, restore, see it pass. The skill
   tells Claude to offer this command when the user repeats a correction.
 
-### 5. Optional video proof (added 2026-12-07, approved by the owner)
+### 5. Optional video proof (approved by the owner)
 
 `scripts/record.js` wraps `ffmpeg` screen capture (`gdigrab`, Windows).
 
