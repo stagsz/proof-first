@@ -15,6 +15,10 @@ const MAX_COMMAND_LENGTH = 20000;
 // Time limit for one project or user regex, and for all of them together in one call.
 const PATTERN_TIMEOUT_MS = 200;
 const TOTAL_TIMEOUT_MS = 3000;
+// A project or user door file larger than this, or a project file with more doors than
+// this, is not used: the hook then asks for every shell and MCP call that no door covers.
+const MAX_DOOR_FILE_BYTES = 256 * 1024;
+const MAX_DOORS_PER_FILE = 200;
 
 function commandText(toolInput) {
   return toolInput && typeof toolInput.command === "string" ? toolInput.command : "";
@@ -50,10 +54,9 @@ function doorMatches(door, toolName, text, timed, budget) {
 // `timed` is a Set of doors whose regexes come from a project or user file; they run
 // under a time limit, and a timeout counts as a match. A timed-out door is returned
 // as a copy with `timedOut: true`.
-function matchDoor(doors, toolName, toolInput, { timed } = {}) {
+function matchDoor(doors, toolName, toolInput, { timed, budget = { left: TOTAL_TIMEOUT_MS } } = {}) {
   const name = typeof toolName === "string" ? toolName : "";
   const text = commandText(toolInput);
-  const budget = { left: TOTAL_TIMEOUT_MS };
   let firstAsk = null;
   for (const door of doors) {
     const res = doorMatches(door, name, text, Boolean(timed && timed.has(door)), budget);
@@ -113,11 +116,16 @@ function isRaiseByName(door) {
   return isObject(door) && typeof door.name === "string" && door.tool === undefined && door.pattern === undefined;
 }
 
+// Returns false when the file was not used because it has too many doors.
 function applyProject(doors, project, warnings) {
-  if (project === undefined || project === null) return;
+  if (project === undefined || project === null) return true;
   if (!isObject(project) || !Array.isArray(project.doors)) {
     warnings.push('project door file ignored: expected {"doors": [...]}');
-    return;
+    return true;
+  }
+  if (project.doors.length > MAX_DOORS_PER_FILE) {
+    warnings.push(`project door file not used: ${project.doors.length} doors, limit ${MAX_DOORS_PER_FILE}`);
+    return false;
   }
   for (const door of project.doors) {
     if (isRaiseByName(door)) {
@@ -140,6 +148,7 @@ function applyProject(doors, project, warnings) {
       warnings.push(`project door ${door.name} skipped: a project file can only raise an existing door to deny`);
     }
   }
+  return true;
 }
 
 function applyUser(doors, user, warnings) {
@@ -186,9 +195,18 @@ function mergeDoors(defaults, project, user) {
 
 // Missing file: undefined, no warning. Unreadable or invalid JSON: undefined plus a warning.
 // A leading UTF-8 byte-order mark (Windows PowerShell 5.1 writes one) is ignored.
-function readJsonFile(file, warnings) {
+// With `maxBytes`, a larger file is not read: TOO_LARGE is returned plus a warning.
+const TOO_LARGE = Symbol("too large");
+function readJsonFile(file, warnings, maxBytes) {
   let text;
   try {
+    if (maxBytes !== undefined) {
+      const size = fs.statSync(file).size;
+      if (size > maxBytes) {
+        warnings.push(`${file} not used: ${size} bytes, limit ${maxBytes}`);
+        return TOO_LARGE;
+      }
+    }
     text = fs.readFileSync(file, "utf8");
   } catch (err) {
     if (err.code !== "ENOENT") warnings.push(`cannot read ${file}: ${err.message}`);
@@ -219,8 +237,9 @@ function projectDirs(projectDir, cwd) {
   return dirs;
 }
 
-// Returns { doors, warnings, timed, defaultsBroken }. `timed` holds the doors whose
-// regexes did not come from the plugin's own default file.
+// Returns { doors, warnings, timed, defaultsBroken, projectSkipped }. `timed` holds the doors
+// whose regexes did not come from the plugin's own default file. `projectSkipped` is true when
+// a project file was over a size or count limit, so the doors it may hold are not in force.
 function loadDoors({ pluginRoot, cwd, home, projectDir }) {
   const warnings = [];
   const defaultsFile = path.join(pluginRoot, "hooks", "default-doors.json");
@@ -240,15 +259,16 @@ function loadDoors({ pluginRoot, cwd, home, projectDir }) {
     if (defaultsBroken) defaults = [];
   }
   const doors = defaults.slice();
+  let projectSkipped = false;
   for (const dir of projectDirs(projectDir, cwd)) {
-    const project = readJsonFile(path.join(dir, ".claude", "one-way-doors.json"), warnings);
-    applyProject(doors, project, warnings);
+    const project = readJsonFile(path.join(dir, ".claude", "one-way-doors.json"), warnings, MAX_DOOR_FILE_BYTES);
+    if (project === TOO_LARGE || !applyProject(doors, project, warnings)) projectSkipped = true;
   }
-  const user = readJsonFile(path.join(home, ".claude", "proof-first-doors.json"), warnings);
-  applyUser(doors, user, warnings);
+  const user = readJsonFile(path.join(home, ".claude", "proof-first-doors.json"), warnings, MAX_DOOR_FILE_BYTES);
+  if (user !== TOO_LARGE) applyUser(doors, user, warnings);
   const plain = new Set(defaults);
   const timed = new Set(doors.filter((d) => !plain.has(d)));
-  return { doors, warnings, timed, defaultsBroken };
+  return { doors, warnings, timed, defaultsBroken, projectSkipped };
 }
 
 const WATCHED_TOOL = /^(?:Bash|PowerShell)$|^mcp__/i;
@@ -278,28 +298,36 @@ function doorReason(door) {
 
 function decide(input, env) {
   if (!isObject(input) || typeof input.tool_name !== "string") return null;
-  const { doors, warnings, timed, defaultsBroken } = loadDoors(env);
+  const { doors, warnings, timed, defaultsBroken, projectSkipped } = loadDoors(env);
   const toolName = input.tool_name;
   if (defaultsBroken) {
     if (!WATCHED_TOOL.test(toolName)) return output(null, "", warnings);
     return output("ask", "One-way door list unreadable, so every shell and MCP call asks. Reinstall the plugin.", warnings);
   }
   const text = commandText(input.tool_input);
+  // One time budget for every project and user regex run in this call.
+  const budget = { left: TOTAL_TIMEOUT_MS };
   if (text.length > MAX_COMMAND_LENGTH) {
-    const covering = doors.filter((d) => d.pattern !== undefined && regexTestSafe(d.tool, toolName));
+    const covering = doors.filter((d) => d.pattern !== undefined && regexTestSafe(d.tool, toolName, budget));
     if (covering.length > 0) {
       const decision = covering.some((d) => d.action === "deny") ? "deny" : "ask";
       return output(decision, `Command too long to inspect for one-way doors (${text.length} characters, limit ${MAX_COMMAND_LENGTH}).`, warnings);
     }
   }
-  const door = matchDoor(doors, toolName, input.tool_input, { timed });
-  if (door === null) return output(null, "", warnings);
-  return output(door.action, doorReason(door), warnings);
+  const door = matchDoor(doors, toolName, input.tool_input, { timed, budget });
+  if (door !== null) return output(door.action, doorReason(door), warnings);
+  if (projectSkipped && WATCHED_TOOL.test(toolName)) {
+    return output("ask", "A project one-way door file is too large to use, so every shell and MCP call asks. Shorten .claude/one-way-doors.json.", warnings);
+  }
+  return output(null, "", warnings);
 }
 
 // Tool-name test for the length cap; a slow or failing tool regex counts as covering.
-function regexTestSafe(source, text) {
-  return timedTest(source, text, { left: PATTERN_TIMEOUT_MS }).hit;
+function regexTestSafe(source, text, budget) {
+  return timedTest(source, text, budget).hit;
 }
 
-module.exports = { commandText, matchDoor, mergeDoors, loadDoors, decide, MAX_COMMAND_LENGTH };
+module.exports = {
+  commandText, matchDoor, mergeDoors, loadDoors, decide,
+  MAX_COMMAND_LENGTH, MAX_DOOR_FILE_BYTES, MAX_DOORS_PER_FILE,
+};

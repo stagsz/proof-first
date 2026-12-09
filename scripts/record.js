@@ -6,8 +6,25 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const {
   validate, validateRect, buildArgs, available, parseBlackdetect, isAllBlack,
-  parseArgs, parseDuration, ffmpegExitCode,
+  parseArgs, parseDuration, ffmpegExitCode, findOnPath, powershellPath,
 } = require("./lib/record-args.js");
+
+// Both programs are started by absolute path. A bare name would be looked up in the working
+// directory first on Windows, and the working directory is the project being checked.
+function ffmpegPath() {
+  return findOnPath("ffmpeg", {
+    pathVar: process.env.PATH || process.env.Path,
+    cwd: process.cwd(),
+    platform: process.platform,
+    exists: (file) => {
+      try {
+        return fs.statSync(file).isFile();
+      } catch (err) {
+        return false;
+      }
+    },
+  });
+}
 
 // Fixed script text. The window title arrives only through the environment variable PF_TITLE.
 const FIND_WINDOW = [
@@ -31,7 +48,7 @@ const FIND_WINDOW = [
 // rejects it and its exit status is returned.
 function findWindow(title) {
   const r = spawnSync(
-    "powershell",
+    powershellPath(process.env),
     ["-NoProfile", "-NonInteractive", "-Command", FIND_WINDOW],
     { encoding: "utf8", env: { ...process.env, PF_TITLE: title } },
   );
@@ -48,8 +65,9 @@ function findWindow(title) {
 
 function main(argv) {
   if (argv.includes("--check")) {
-    const probe = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" });
-    const a = available({ platform: process.platform, hasFfmpeg: !probe.error && probe.status === 0 });
+    const ffmpeg = ffmpegPath();
+    const probe = ffmpeg === null ? null : spawnSync(ffmpeg, ["-version"], { stdio: "ignore" });
+    const a = available({ platform: process.platform, hasFfmpeg: probe !== null && !probe.error && probe.status === 0 });
     console.log(a.reason);
     return a.ok ? 0 : 1;
   }
@@ -69,6 +87,11 @@ function main(argv) {
     console.error(`video proof needs Windows (gdigrab), platform is ${process.platform}`);
     return 1;
   }
+  const ffmpeg = ffmpegPath();
+  if (ffmpeg === null) {
+    console.error("video proof needs ffmpeg on PATH, ffmpeg was not found");
+    return 1;
+  }
   const found = findWindow(title);
   if (found.error) {
     console.error(found.error);
@@ -82,7 +105,7 @@ function main(argv) {
   }
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   // Time limit: the recording length plus 60 seconds for start-up and encoding.
-  const r = spawnSync("ffmpeg", buildArgs({ rect, out, seconds }), { stdio: "inherit", timeout: (seconds + 60) * 1000 });
+  const r = spawnSync(ffmpeg, buildArgs({ rect, out, seconds }), { stdio: "inherit", timeout: (seconds + 60) * 1000 });
   if (r.error && r.error.code !== "ETIMEDOUT") {
     console.error(`ffmpeg could not be started: ${r.error.message}`);
     return 1;
@@ -93,7 +116,7 @@ function main(argv) {
   }
 
   const probe = spawnSync(
-    "ffmpeg",
+    ffmpeg,
     ["-hide_banner", "-i", out, "-vf", "blackdetect=d=0.1:pix_th=0.10", "-an", "-f", "null", "-"],
     { encoding: "utf8" },
   );

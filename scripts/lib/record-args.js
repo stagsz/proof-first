@@ -1,5 +1,7 @@
 "use strict";
 
+const path = require("node:path");
+
 /** Argument building and validation for the optional ffmpeg window recording. */
 
 // Exit code for any ffmpeg failure, so it cannot collide with this script's own codes.
@@ -107,7 +109,37 @@ function isAllBlack(intervals, duration) {
   return intervals.length > 0 && covered >= duration - 0.2;
 }
 
+// Finds a program in the PATH folders and returns its absolute path, or null. Relative
+// PATH entries and the working directory are skipped, so a file planted in the project
+// being checked is never started in place of the real program.
+function findOnPath(name, { pathVar, cwd, platform, exists }) {
+  const win = platform === "win32";
+  const p = win ? path.win32 : path.posix;
+  const same = (a, b) => (win ? a.toLowerCase() === b.toLowerCase() : a === b);
+  const here = typeof cwd === "string" && cwd !== "" ? p.resolve(cwd) : null;
+  const file = win ? name + ".exe" : name;
+  for (const raw of String(pathVar || "").split(win ? ";" : ":")) {
+    const dir = raw.trim().replace(/^"(.*)"$/, "$1");
+    if (dir === "" || !p.isAbsolute(dir)) continue;
+    if (win && /^[a-z]:[^\\/]/i.test(dir)) continue;
+    // On Windows "\tools" is rooted but still relative to the current drive: skip it.
+    if (win && !/^(?:[a-z]:[\\/]|[\\/]{2})/i.test(dir)) continue;
+    const full = p.resolve(dir);
+    if (here !== null && same(full, here)) continue;
+    const candidate = p.join(full, file);
+    if (exists(candidate)) return candidate;
+  }
+  return null;
+}
+
+// Windows PowerShell by absolute path, so the lookup never uses the working directory.
+function powershellPath(env) {
+  const root = env.SystemRoot || env.SYSTEMROOT || env.windir || "C:\\Windows";
+  return path.win32.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+}
+
 module.exports = {
+  findOnPath, powershellPath,
   validate, validateRect, buildArgs, available, parseBlackdetect, isAllBlack,
   parseArgs, parseDuration, ffmpegExitCode, FFMPEG_FAILED,
 };

@@ -63,3 +63,18 @@ test("non-numeric seconds is reported with its raw text", () => {
   assert.strictEqual(r.status, 2);
   assert.ok(r.stderr.includes('"abc"'));
 });
+
+test("--check does not use an ffmpeg file planted in the working directory", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rec-plant-"));
+  try {
+    for (const name of ["ffmpeg", "ffmpeg.exe", "ffmpeg.cmd"]) fs.writeFileSync(path.join(dir, name), "planted");
+    const env = { ...process.env };
+    for (const key of Object.keys(env)) if (key.toLowerCase() === "path") delete env[key];
+    env.PATH = dir;
+    const r = spawnSync(process.execPath, [script, "--check"], { encoding: "utf8", cwd: dir, env });
+    assert.strictEqual(r.status, 1);
+    assert.ok(process.platform !== "win32" || r.stdout.includes("ffmpeg was not found"), r.stdout);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

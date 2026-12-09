@@ -151,6 +151,7 @@ The hook never crashes a tool call, and it fails towards asking:
 - If the plugin's own `default-doors.json` cannot be read or holds an invalid door, every Bash, PowerShell and MCP call asks, with the reason "door list unreadable".
 - A command longer than 20,000 characters is not inspected: the hook asks (or denies, if a `deny` door covers that tool) with the reason "command too long to inspect".
 - Project and user patterns run under a time limit of 200 ms each (3 s per call in total). A pattern that runs out of time counts as a match: the call asks, or is denied if that door says `deny`.
+- A project or user door file larger than 256 KB is not read, and a project file with more than 200 doors is not used. When a project file is left out this way, every shell and MCP call that no other door covers asks, because the doors in that file are not in force.
 
 ### Project file: `.claude/one-way-doors.json`
 
@@ -202,7 +203,7 @@ PASS needs every item of the proof definition shown working and no problem found
 
 `scripts/record.js` records an mp4 of the screen area where one named window is. The verifier runs `node scripts/record.js --check` first and only records when it exits 0. It writes the video to `.proof/<date>-<task>/verifier/proof.mp4`.
 
-- Windows only, with `ffmpeg` on PATH.
+- Windows only, with `ffmpeg` on PATH. `ffmpeg` and PowerShell are started by absolute path, and the working directory and relative PATH entries are skipped, so a file named `ffmpeg.exe` inside the project is never run.
 - It records the screen area of the window, never the whole desktop by request (`--title desktop` is refused). The window must stay in front and unobstructed for the whole recording; anything that overlaps it is recorded too. If several windows have the same title, it records the first and prints a note.
 - Exit codes: 0 recorded (or, for `--check`, video available); 1 not available or the window lookup failed; 2 bad arguments or no window with that title; 3 the video is entirely black; 4 ffmpeg failed or ran out of time (recording length plus 60 seconds).
 - An entirely black video is rejected with exit code 3, and the verifier then lists the video under Not checked. When the black check itself cannot run, the script says "black check not run" and the verifier does not rely on the video.
@@ -226,7 +227,7 @@ Run the tests from the repository root:
 node --test
 ```
 
-There are 211 tests and no dependencies. They cover the default doors, door matching, loading and merging of the project and user files, the hook's entry point, and the argument parsing and command line of the recording script. `tests/skill-scenarios.md` holds the scenarios used to test the skill's wording by hand.
+There are 223 tests and no dependencies. They cover the default doors, door matching, loading and merging of the project and user files, the hook's entry point, and the argument parsing and command line of the recording script. `tests/skill-scenarios.md` holds the scenarios used to test the skill's wording by hand.
 
 | Folder | Contents |
 |--------|----------|

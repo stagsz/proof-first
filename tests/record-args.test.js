@@ -102,3 +102,41 @@ test("any ffmpeg failure maps to one documented exit code", () => {
   for (const s of [1, 2, 3, 255, null]) assert.strictEqual(ffmpegExitCode(s), 4);
   assert.strictEqual(ffmpegExitCode(0), 0);
 });
+
+const { findOnPath, powershellPath } = require("../scripts/lib/record-args.js");
+// Windows paths are written with "/" here and converted, so the test text has no escapes.
+const w = (s) => s.split("/").join(String.fromCharCode(92));
+const winFiles = (list) => (f) => list.map((x) => w(x).toLowerCase()).includes(f.toLowerCase());
+
+test("findOnPath skips the working directory and relative PATH entries on Windows", () => {
+  const exists = winFiles(["C:/proj/ffmpeg.exe", "C:/proj/tools/ffmpeg.exe", "C:/bin/ffmpeg.exe"]);
+  const found = findOnPath("ffmpeg", {
+    pathVar: w('.;;tools;C:/PROJ/;C:tools;/proj;"C:/bin"'), cwd: w("c:/proj"), platform: "win32", exists,
+  });
+  assert.strictEqual(found, w("C:/bin/ffmpeg.exe"));
+});
+
+test("findOnPath returns null when only the working directory holds the program", () => {
+  const exists = winFiles(["C:/proj/ffmpeg.exe"]);
+  const cwd = w("C:/proj");
+  assert.strictEqual(findOnPath("ffmpeg", { pathVar: w("C:/proj;."), cwd, platform: "win32", exists }), null);
+  assert.strictEqual(findOnPath("ffmpeg", { pathVar: "C:/proj", cwd, platform: "win32", exists }), null);
+  assert.strictEqual(findOnPath("ffmpeg", { pathVar: "", cwd, platform: "win32", exists }), null);
+  assert.strictEqual(findOnPath("ffmpeg", { pathVar: undefined, cwd, platform: "win32", exists }), null);
+});
+
+test("findOnPath takes the first absolute PATH folder that has the program", () => {
+  const exists = winFiles(["D:/b/ffmpeg.exe", "//srv/share/ffmpeg.exe"]);
+  const pathVar = w("C:/a;D:/b;//srv/share");
+  assert.strictEqual(findOnPath("ffmpeg", { pathVar, cwd: w("C:/proj"), platform: "win32", exists }), w("D:/b/ffmpeg.exe"));
+});
+
+test("findOnPath on other platforms uses ':' and skips the working directory", () => {
+  const exists = (f) => ["/proj/ffmpeg", "/usr/bin/ffmpeg"].includes(f);
+  assert.strictEqual(findOnPath("ffmpeg", { pathVar: ".:/proj:bin:/usr/bin", cwd: "/proj", platform: "linux", exists }), "/usr/bin/ffmpeg");
+});
+
+test("powershellPath is absolute and under the Windows folder", () => {
+  assert.strictEqual(powershellPath({ SystemRoot: w("D:/Win") }), w("D:/Win/System32/WindowsPowerShell/v1.0/powershell.exe"));
+  assert.strictEqual(powershellPath({}), w("C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"));
+});

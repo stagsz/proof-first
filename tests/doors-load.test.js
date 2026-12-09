@@ -175,3 +175,72 @@ test("many slow project doors still finish well inside the hook timeout", () => 
   assert.ok(Date.now() - t0 < 5000);
   assert.ok(door !== null);
 });
+
+const { MAX_DOOR_FILE_BYTES, MAX_DOORS_PER_FILE } = require("../hooks/lib/doors.js");
+
+function manyDoors(count) {
+  const doors = [];
+  for (let i = 0; i < count; i++) doors.push({ ...denyDoor, name: `door-${i}`, pattern: `make +target${i}$` });
+  return doors;
+}
+
+test("a project file at the door-count limit is used", () => withDirs(({ root, home }) => {
+  writeDoors(root, "one-way-doors.json", JSON.stringify({ doors: manyDoors(MAX_DOORS_PER_FILE) }));
+  const env = { pluginRoot, cwd: root, home };
+  assert.strictEqual(decide(bash("make target7"), env).hookSpecificOutput.permissionDecision, "deny");
+  assert.strictEqual(decide(bash("echo hello"), env), null);
+}));
+
+test("a project file over the door-count limit is not used and shell calls ask", () => withDirs(({ root, home }) => {
+  writeDoors(root, "one-way-doors.json", JSON.stringify({ doors: manyDoors(MAX_DOORS_PER_FILE + 1) }));
+  const env = { pluginRoot, cwd: root, home };
+  const res = loadDoors(env);
+  assert.strictEqual(res.projectSkipped, true);
+  assert.strictEqual(res.doors.length, defaults.length);
+  const out = decide(bash("echo hello"), env);
+  assert.strictEqual(out.hookSpecificOutput.permissionDecision, "ask");
+  assert.match(out.hookSpecificOutput.permissionDecisionReason, /too large/);
+  assert.match(out.systemMessage, new RegExp(`limit ${MAX_DOORS_PER_FILE}`));
+}));
+
+test("a project file over the size limit is not read and shell calls ask", () => withDirs(({ root, home }) => {
+  const big = JSON.stringify({ doors: [denyDoor], pad: "x".repeat(MAX_DOOR_FILE_BYTES) });
+  writeDoors(root, "one-way-doors.json", big);
+  const env = { pluginRoot, cwd: root, home };
+  const t0 = Date.now();
+  const out = decide(bash("echo hello"), env);
+  assert.ok(Date.now() - t0 < 2000);
+  assert.strictEqual(out.hookSpecificOutput.permissionDecision, "ask");
+  assert.match(out.systemMessage, new RegExp(`limit ${MAX_DOOR_FILE_BYTES}`));
+}));
+
+test("an oversized project file does not make unwatched tools ask, and default doors still apply", () => withDirs(({ root, home }) => {
+  writeDoors(root, "one-way-doors.json", JSON.stringify({ doors: manyDoors(MAX_DOORS_PER_FILE + 1) }));
+  const env = { pluginRoot, cwd: root, home };
+  const read = decide({ tool_name: "Read", tool_input: { file_path: "a.txt" } }, env);
+  assert.strictEqual(read.hookSpecificOutput, undefined);
+  const plain = loadDoors({ pluginRoot, cwd: home, home });
+  const first = defaults.find((d) => d.action === "deny") || defaults[0];
+  assert.ok(plain.doors.includes(first) || plain.doors.some((d) => d.name === first.name));
+}));
+
+test("an oversized user file is not used and does not disable doors", () => withDirs(({ root, home }) => {
+  const big = JSON.stringify({ disable: defaults.map((d) => d.name), pad: "x".repeat(MAX_DOOR_FILE_BYTES) });
+  writeDoors(home, "proof-first-doors.json", big);
+  const res = loadDoors({ pluginRoot, cwd: root, home });
+  assert.strictEqual(res.doors.length, defaults.length);
+  assert.strictEqual(res.projectSkipped, false);
+  assert.strictEqual(res.warnings.length, 1);
+}));
+
+test("the tool-name checks for an over-length command share one time budget", () => withDirs(({ root, home }) => {
+  const doors = [];
+  for (let i = 0; i < 60; i++) doors.push({ name: `slowtool${i}`, group: "deleting", tool: "^(a+)+$", pattern: "x", action: "ask" });
+  writeDoors(root, "one-way-doors.json", JSON.stringify({ doors }));
+  const input = { tool_name: "a".repeat(40) + "!", tool_input: { command: "b".repeat(MAX_COMMAND_LENGTH + 1) } };
+  const t0 = Date.now();
+  const out = decide(input, { pluginRoot, cwd: root, home });
+  const took = Date.now() - t0;
+  assert.ok(took < 6000, `took ${took} ms`);
+  assert.strictEqual(out.hookSpecificOutput.permissionDecision, "ask");
+}));
