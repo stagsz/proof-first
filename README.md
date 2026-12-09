@@ -31,6 +31,8 @@ An agent that says "done" after its own tests pass has checked the logic it imag
 - Node.js on PATH. The hook and the video script run with `node` and use only Node's standard library, so there is nothing to `npm install`. The tests were last run on Node 24.
 - Optional: `ffmpeg` on PATH on Windows, for video proof.
 
+![Recording of a browser being driven through a web app's sign-in, error and not-found pages during a verification run](proof-verdict-demo.gif)
+
 ## Install
 
 In Claude Code:
