@@ -25,6 +25,9 @@ function commandText(toolInput) {
 }
 
 const timedScript = new vm.Script("new RegExp(source, 'i').test(text)");
+// One sandbox is reused for every timed regex: a new one per pattern costs a few
+// milliseconds, which at the door-count limit would use up the time budget by itself.
+const timedSandbox = vm.createContext(Object.create(null));
 
 // Runs one regex under a time limit. A timeout or any other failure counts as a match.
 function timedTest(source, text, budget) {
@@ -32,7 +35,9 @@ function timedTest(source, text, budget) {
   if (ms <= 0) return { hit: true, timedOut: true };
   const t0 = Date.now();
   try {
-    return { hit: timedScript.runInNewContext({ source, text }, { timeout: ms }) === true, timedOut: false };
+    timedSandbox.source = source;
+    timedSandbox.text = text;
+    return { hit: timedScript.runInContext(timedSandbox, { timeout: ms }) === true, timedOut: false };
   } catch (err) {
     return { hit: true, timedOut: true };
   } finally {
